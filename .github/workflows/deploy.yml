@@ -35,7 +35,7 @@ jobs:
 
       - name: Build Angular application
         run: |
-          npx ng build --configuration=production --base-href=/itala/
+          npx ng build --configuration=production --base-href="/${{ github.event.repository.name }}/"
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
