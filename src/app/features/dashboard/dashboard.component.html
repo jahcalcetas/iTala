@@ -1,0 +1,381 @@
+<div class="app-shell">
+
+  <header class="topbar">
+
+    <div class="brand">
+      <div class="brand-star">₱</div>
+      <span>iTala</span>
+    </div>
+
+    <nav class="desktop-nav" aria-label="Main navigation">
+
+      <button
+        [class.active]="activeView() === 'overview'"
+        (click)="activeView.set('overview')"
+      >
+        Overview
+      </button>
+
+      <button
+        [class.active]="activeView() === 'accounts'"
+        (click)="activeView.set('accounts')"
+      >
+        Accounts
+      </button>
+
+    </nav>
+
+    <div class="profile">
+
+      @if (auth.user()?.photoURL; as photo) {
+        <img [src]="photo" alt="Profile picture" />
+      }
+
+      <button class="logout-button" (click)="logout()">
+        Sign out
+      </button>
+
+    </div>
+
+  </header>
+
+  <main class="dashboard">
+
+    @if (loading()) {
+
+      <p>Loading your finances...</p>
+
+    } @else if (errorMessage()) {
+
+      <div class="error-state">
+        <p role="alert">{{ errorMessage() }}</p>
+
+        <button (click)="loadAccounts()">Try again</button>
+      </div>
+
+    } @else {
+
+      @if (activeView() === 'overview') {
+
+        <section class="welcome">
+
+          <h1>Hello, {{ firstName() }}! 👋</h1>
+
+          <p>Here's your financial overview.</p>
+
+        </section>
+
+        <div class="overview-grid">
+
+          <section class="total-card">
+
+            <div class="total-header">
+
+              <span>Total available balance</span>
+
+              <button
+                class="visibility-button"
+                [attr.aria-pressed]="hideBalance()"
+                (click)="toggleBalance()"
+              >
+                {{ hideBalance() ? 'Show' : 'Hide' }}
+              </button>
+
+            </div>
+
+            <h2>
+
+              @if (hideBalance()) {
+                ₱••••••
+              } @else {
+                {{ totalBalance() | currency:'PHP':'symbol-narrow':'1.2-2' }}
+              }
+
+            </h2>
+
+            <p>Across {{ accounts().length }} accounts</p>
+
+          </section>
+
+          <section class="distribution-card">
+
+            <h3>Money distribution</h3>
+
+            @if (hideBalance()) {
+
+              <p>Balances and distribution are hidden.</p>
+
+            } @else {
+
+              <div class="distribution-bar">
+
+                @for (group of distribution(); track group.type) {
+
+                  <div
+                    [style.width.%]="group.percentage"
+                    [style.background-color]="group.color"
+                  ></div>
+
+                }
+
+              </div>
+
+              @for (group of distribution(); track group.type) {
+
+                <div class="distribution-item">
+
+                  <span
+                    class="color-dot"
+                    [style.background-color]="group.color"
+                  ></span>
+
+                  <span>{{ group.label }}</span>
+
+                  <strong>
+                    {{ group.amount | currency:'PHP':'symbol-narrow':'1.2-2' }}
+                  </strong>
+
+                </div>
+
+              }
+
+            }
+
+          </section>
+
+        </div>
+
+      }
+
+      <section class="accounts-section">
+
+        <div class="section-header">
+
+          <h2>My accounts</h2>
+
+          @if (activeView() === 'overview') {
+
+            <button
+              class="text-button"
+              (click)="activeView.set('accounts')"
+            >
+              View all
+            </button>
+
+          } @else {
+
+            <button class="text-button" (click)="toggleBalance()">
+              {{ hideBalance() ? 'Show balances' : 'Hide balances' }}
+            </button>
+
+          }
+
+          <button
+            class="add-account-button"
+            [disabled]="savingAccount()"
+            (click)="openAddAccount()"
+          >
+            + Add account
+          </button>
+
+        </div>
+
+        @if (editorOpen()) {
+
+          <form
+            class="account-editor"
+            (submit)="$event.preventDefault(); saveAccount()"
+          >
+
+            <h3>
+              {{ editingId() ? 'Edit account' : 'Add account' }}
+            </h3>
+
+            <label for="account-name">Account name</label>
+
+            <input
+              #nameInput
+              id="account-name"
+              maxlength="60"
+              placeholder="e.g. MariBank Savings"
+              [value]="formName()"
+              [disabled]="savingAccount()"
+              (input)="formName.set(nameInput.value)"
+            />
+
+            <label for="account-type">Account type</label>
+
+            <select
+              #typeInput
+              id="account-type"
+              [value]="formType()"
+              [disabled]="savingAccount()"
+              (change)="setAccountType(typeInput.value)"
+            >
+              <option value="bank">Bank account</option>
+              <option value="ewallet">E-wallet</option>
+              <option value="cash">Cash</option>
+            </select>
+
+            <label for="account-balance">
+              Current balance (₱)
+            </label>
+
+            <input
+              #amountInput
+              id="account-balance"
+              type="number"
+              min="0"
+              step="0.01"
+              inputmode="decimal"
+              placeholder="0.00"
+              [value]="formBalance()"
+              [disabled]="savingAccount()"
+              (input)="formBalance.set(amountInput.value)"
+            />
+
+            <div class="editor-actions">
+
+              <button
+                type="button"
+                class="outline-button"
+                [disabled]="savingAccount()"
+                (click)="closeEditor()"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                class="add-account-button"
+                [disabled]="!canSaveAccount() || savingAccount()"
+              >
+                {{ savingAccount() ? 'Saving...' : 'Save account' }}
+              </button>
+
+            </div>
+
+          </form>
+
+        }
+
+        @if (actionError()) {
+          <p class="action-error" role="alert">
+            {{ actionError() }}
+          </p>
+        }
+
+        <div class="account-grid">
+
+          @for (account of accounts(); track account.id) {
+
+            <article class="account-card">
+
+              <div class="account-header">
+
+                <div
+                  class="account-icon"
+                  [class.bank]="account.type === 'bank'"
+                  [class.ewallet]="account.type === 'ewallet'"
+                  [class.cash]="account.type === 'cash'"
+                >
+                  {{ account.name.slice(0, 1).toUpperCase() }}
+                </div>
+
+                <div class="account-name">
+
+                  <h3>{{ account.name }}</h3>
+
+                  <span>
+                    {{ account.type === 'ewallet'
+                      ? 'E-wallet'
+                      : account.type === 'bank'
+                        ? 'Bank account'
+                        : 'Cash' }}
+                  </span>
+
+                </div>
+
+              </div>
+
+              <span class="balance-label">Available balance</span>
+
+              <h2 class="account-balance">
+
+                @if (hideBalance()) {
+                  ₱••••••
+                } @else {
+                  {{ account.balanceInCentavos / 100
+                    | currency:'PHP':'symbol-narrow':'1.2-2' }}
+                }
+
+              </h2>
+
+              <div class="account-actions">
+
+                <button
+                  class="outline-button"
+                  [disabled]="savingAccount()"
+                  (click)="openEditAccount(account)"
+                >
+                  Edit
+                </button>
+
+                <button
+                  class="delete-button"
+                  [disabled]="savingAccount()"
+                  (click)="removeAccount(account)"
+                >
+                  Delete
+                </button>
+
+              </div>
+
+            </article>
+
+          } @empty {
+
+            <p>No accounts found.</p>
+
+          }
+
+        </div>
+
+      </section>
+
+    }
+
+  </main>
+
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+
+    <button
+      [class.active]="activeView() === 'overview'"
+      (click)="activeView.set('overview')"
+    >
+      <svg viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2"
+           aria-hidden="true">
+        <path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/>
+      </svg>
+
+      Overview
+    </button>
+
+    <button
+      [class.active]="activeView() === 'accounts'"
+      (click)="activeView.set('accounts')"
+    >
+      <svg viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2"
+           aria-hidden="true">
+        <rect x="3" y="5" width="18" height="15" rx="3"/>
+        <path d="M21 10H15V15H21"/>
+      </svg>
+
+      Accounts
+    </button>
+
+  </nav>
+
+</div>

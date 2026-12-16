@@ -1,1 +1,57 @@
 /* You can add global styles to this file, and also import other style files */
+
+:root {
+  --color-primary: #102820;
+  --color-primary-light: #214537;
+  --color-accent: #F5CB65;
+  --color-background: #F8FAF7;
+  --color-surface: #FFFFFF;
+  --color-sage: #91BCA5;
+  --color-text: #172920;
+  --color-muted: #687A70;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --font-family: 'Inter', 'Segoe UI',
+    system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-family);
+  background: var(--color-background);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 4px;
+}

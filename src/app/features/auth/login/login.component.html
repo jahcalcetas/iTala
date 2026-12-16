@@ -1,0 +1,78 @@
+<main class="login-page">
+  <section class="login-card">
+
+    <div class="brand">
+      <img
+        src="branding/itala-logo-star-gold.png"
+        alt="iTala"
+        class="brand-logo"
+      />
+
+      <p class="tagline">
+        Every peso has a purpose.
+      </p>
+    </div>
+
+    <div class="login-content">
+      <h2>Take control of your finances.</h2>
+
+      <p class="description">
+        Track your money, manage your accounts,
+        and understand your financial journey.
+      </p>
+
+      @if (!auth.ready()) {
+
+        <p>Checking your session...</p>
+
+      } @else if (auth.user(); as user) {
+
+        <div class="user-profile">
+          @if (user.photoURL) {
+            <img
+              [src]="user.photoURL"
+              alt="Profile picture"
+              class="profile-picture"
+              referrerpolicy="no-referrer"
+            />
+          }
+
+          <h3>Welcome, {{ user.displayName }}!</h3>
+
+          <p>{{ user.email }}</p>
+
+          <button
+            class="google-button"
+            type="button"
+            (click)="logout()"
+          >
+            Sign out
+          </button>
+        </div>
+
+      } @else {
+
+        <button
+          class="google-button"
+          type="button"
+          [disabled]="loading()"
+          (click)="login()"
+        >
+          {{ loading() ? 'Signing in...' : 'Continue with Google' }}
+        </button>
+
+      }
+
+      @if (errorMessage()) {
+        <p class="error-message" role="alert">
+          {{ errorMessage() }}
+        </p>
+      }
+
+      <p class="privacy-note">
+        Your finances. Your privacy.
+      </p>
+    </div>
+
+  </section>
+</main>
