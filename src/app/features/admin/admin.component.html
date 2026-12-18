@@ -1,0 +1,746 @@
+<main class="admin-page">
+
+	<header class="admin-header">
+		<div>
+			<h2>⭐ iTala Admin</h2>
+			<span class="admin-badge">Administrator</span>
+		</div>
+
+		<button
+			type="button"
+			(click)="goToDashboard()"
+		>
+			Back to dashboard
+		</button>
+	</header>
+
+	<section class="welcome-card">
+
+		<h1>Interest rate management</h1>
+
+		<p>
+			Manage bank products and their savings interest rates.
+		</p>
+
+	</section>
+
+	<section class="admin-section">
+
+		<h2>Manage bank products</h2>
+
+		@if (providers().length === 0) {
+			<button
+				type="button"
+				class="secondary-button"
+				[disabled]="initializingProviders()"
+				(click)="initializeProviders()"
+			>
+				{{ initializingProviders()
+					? 'Initializing...'
+					: 'Initialize bank catalog' }}
+			</button>
+		}
+
+		<label for="institution-selector">
+			Institution
+		</label>
+
+		<app-search-selector
+			inputId="institution-selector"
+			placeholder="Search bank or e-wallet..."
+			[options]="providerOptions()"
+			[ngModel]="catalogProviderId"
+			(ngModelChange)="changeInstitution($event)"
+			[disabled]="saving() || savingProduct()"
+		/>
+
+		@if (catalogProviderId) {
+
+			<div class="products-toolbar">
+
+				<h3>
+					Products
+					<span>({{ filteredProducts().length }})</span>
+				</h3>
+
+				<button
+					type="button"
+					class="primary-button"
+					[disabled]="saving() || savingProduct()"
+					(click)="openProductForm()"
+				>
+					+ Add product
+				</button>
+
+			</div>
+
+			<div class="product-list">
+
+				@for (product of filteredProducts(); track product.id) {
+
+					<button
+						type="button"
+						class="product-row"
+						[class.selected]="activeProduct()?.id === product.id"
+						[disabled]="saving() || savingProduct()"
+						(click)="manageProductRate(product)"
+					>
+
+						<div
+							class="product-type-icon"
+							[attr.data-type]="product.type"
+						>
+							@switch (product.type) {
+								@case ('savings') {
+									<svg viewBox="0 0 24 24">
+										<path d="m3 10 9-6 9 6"/>
+										<path d="M4 10h16M3 20h18"/>
+										<path d="M6 10v10M12 10v10M18 10v10"/>
+									</svg>
+								}
+								@case ('time-deposit') {
+									<svg viewBox="0 0 24 24">
+										<rect x="5" y="11" width="14"
+											height="10" rx="2"/>
+										<path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+									</svg>
+								}
+								@case ('ewallet') {
+									<svg viewBox="0 0 24 24">
+										<rect x="3" y="5" width="18"
+											height="14" rx="3"/>
+										<path d="M21 10h-6v4h6"/>
+									</svg>
+								}
+							}
+						</div>
+
+						<div class="product-details">
+
+							<span class="product-name">
+								{{ product.name }}
+							</span>
+
+							<div class="product-meta">
+
+								<span
+									class="product-type-badge"
+									[attr.data-type]="product.type"
+								>
+								@switch (product.type) {
+									@case ('savings') { Savings }
+									@case ('time-deposit') { Time deposit }
+									@case ('ewallet') { E-wallet }
+								}
+								</span>
+
+								@if (product.type === 'time-deposit') {
+									<span class="product-duration">
+										{{ product.termValue }}
+										{{
+											product.termValue === 1
+												? product.termUnit.slice(0, -1)
+												: product.termUnit
+										}}
+									</span>
+								}
+
+							</div>
+
+						</div>
+
+						<div class="product-action">
+
+							<span>Manage rate</span>
+
+							<svg
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+							>
+								<path d="M5 12h14"/>
+								<path d="m12 5 7 7-7 7"/>
+							</svg>
+
+						</div>
+
+					</button>
+
+				} @empty {
+
+					<div class="products-empty">
+
+						<h3>No products yet</h3>
+						<p>Add your first product for this institution.</p>
+
+					</div>
+
+				}
+
+			</div>
+
+		} @else {
+
+			<div class="products-empty">
+				<p>Select an institution to view its products.</p>
+			</div>
+
+		}
+
+		@if (productError() && !showProductForm()) {
+			<p class="product-error" role="alert">
+				{{ productError() }}
+			</p>
+		}
+
+		@if (productSuccess()) {
+			<p class="product-success" role="status">
+				{{ productSuccess() }}
+			</p>
+		}
+
+	</section>
+
+	@if (showProductForm()) {
+
+		<section class="admin-section">
+
+			<h2>Add product</h2>
+
+			<form
+				class="product-form"
+				#productForm="ngForm"
+				(ngSubmit)="saveProduct()"
+			>
+
+				<fieldset [disabled]="savingProduct()">
+
+					<label for="catalog-name">
+						Product name
+					</label>
+
+					<input
+						id="catalog-name"
+						type="text"
+						name="catalogProductName"
+						placeholder="e.g. Regular Savings"
+						[(ngModel)]="catalogProductName"
+						maxlength="80"
+						required
+					/>
+
+					<span id="product-type-label" class="field-label">
+						Product type
+					</span>
+
+					<div
+						class="radio-row"
+						role="radiogroup"
+						aria-labelledby="product-type-label"
+					>
+
+						<label class="radio-option">
+							<input
+								type="radio"
+								name="catalogProductType"
+								value="savings"
+								[ngModel]="catalogProductType"
+								(ngModelChange)="changeProductType($event)"
+							/>
+
+							<span>Savings</span>
+						</label>
+
+						<label class="radio-option">
+							<input
+								type="radio"
+								name="catalogProductType"
+								value="time-deposit"
+								[ngModel]="catalogProductType"
+								(ngModelChange)="changeProductType($event)"
+							/>
+
+							<span>Time deposit</span>
+						</label>
+
+						<label class="radio-option">
+							<input
+								type="radio"
+								name="catalogProductType"
+								value="ewallet"
+								[ngModel]="catalogProductType"
+								(ngModelChange)="changeProductType($event)"
+							/>
+
+							<span>E-wallet</span>
+						</label>
+
+					</div>
+
+					@if (catalogProductType === 'time-deposit') {
+
+						<label for="catalog-term">
+							Term duration
+						</label>
+
+						<div class="term-input">
+
+							<input
+								id="catalog-term"
+								type="number"
+								name="catalogTermValue"
+								[(ngModel)]="catalogTermValue"
+								placeholder="Duration"
+								min="1"
+								max="3650"
+								step="1"
+								required
+							/>
+
+							<select
+								name="catalogTermUnit"
+								aria-label="Term unit"
+								[(ngModel)]="catalogTermUnit"
+								required
+							>
+								<option value="days">Days</option>
+								<option value="months">Months</option>
+								<option value="years">Years</option>
+							</select>
+
+						</div>
+
+					}
+
+					@if (productError()) {
+						<p class="product-error" role="alert">
+							{{ productError() }}
+						</p>
+					}
+
+					<button
+						type="button"
+						class="secondary-button"
+						(click)="closeActiveForm()"
+						[disabled]="savingProduct()"
+					>
+						Cancel
+					</button>
+
+					<button
+						type="submit"
+						class="primary-button"
+						[disabled]="productForm.invalid || savingProduct()"
+					>
+						{{
+							savingProduct()
+								? 'Adding product...'
+								: 'Add product'
+						}}
+					</button>
+
+				</fieldset>
+
+			</form>
+
+		</section>
+
+	}
+
+	@if (activeProduct(); as product) {
+
+		<section class="admin-section">
+
+			<div class="section-header">
+
+				<div>
+					<h2>{{ product.name }}</h2>
+					<p>Manage interest rate</p>
+				</div>
+
+				<button
+					type="button"
+					class="secondary-button"
+					[disabled]="saving()"
+					(click)="closeActiveForm()"
+				>
+					Close
+				</button>
+
+			</div>
+
+			@if (product.type === 'time-deposit') {
+
+				<p>
+					Time deposit interest configuration
+					will be available in the next update.
+				</p>
+
+			} @else {
+
+				<form
+					class="rate-form"
+					#rateForm="ngForm"
+					(ngSubmit)="saveRate()"
+				>
+
+					<fieldset [disabled]="saving()">
+
+						<span
+							class="field-label"
+							id="calculation-method-label"
+						>
+							Calculation method
+						</span>
+
+						<div
+							class="radio-row"
+							role="radiogroup"
+							aria-labelledby="calculation-method-label"
+						>
+
+							<label class="radio-option">
+								<input
+									type="radio"
+									name="calculationType"
+									value="flat"
+									[ngModel]="calculationType"
+									(ngModelChange)="changeCalculationType($event)"
+								/>
+								<span>Flat rate</span>
+							</label>
+
+							<label class="radio-option">
+								<input
+									type="radio"
+									name="calculationType"
+									value="tiered"
+									[ngModel]="calculationType"
+									(ngModelChange)="changeCalculationType($event)"
+								/>
+								<span>Tiered rate</span>
+							</label>
+
+						</div>
+
+						@if (calculationType === 'flat') {
+
+							<label for="annual-rate">
+								Annual interest rate (%)
+							</label>
+
+							<input
+								id="annual-rate"
+								type="number"
+								name="annualRate"
+								[(ngModel)]="annualRate"
+								min="0"
+								max="100"
+								step="0.01"
+								placeholder="0.00"
+								required
+							/>
+
+						}
+
+						@if (calculationType === 'tiered') {
+
+							<span class="field-label">
+								Balance tiers
+							</span>
+
+							<div class="interest-tiers">
+
+								@for (
+									tier of tiers;
+									track tier;
+									let i = $index;
+									let isLast = $last
+								) {
+
+									<div class="interest-tier-card">
+
+										<div class="tier-header">
+
+											<h3>Tier {{ i + 1 }}</h3>
+
+											@if (!isLast && tiers.length > 2) {
+												<button
+													type="button"
+													class="remove-tier"
+													(click)="removeTier(i)"
+												>
+													Remove
+												</button>
+											}
+
+										</div>
+
+										<p class="tier-description">
+
+											@if (i === 0) {
+												Starting from ₱0
+											} @else {
+												Amount exceeding the previous
+												tier's balance limit
+											}
+
+										</p>
+
+										@if (!isLast) {
+
+											<label [for]="'tier-limit-' + i">
+												Upper balance limit (₱)
+											</label>
+
+											<input
+												[id]="'tier-limit-' + i"
+												[name]="'tierLimit-' + i"
+												type="number"
+												[(ngModel)]="tier.upperLimit"
+												min="0.01"
+												step="0.01"
+												placeholder="0.00"
+												required
+											/>
+
+										} @else {
+
+											<div class="unlimited-balance">
+												No upper balance limit
+											</div>
+
+										}
+
+										<label [for]="'tier-rate-' + i">
+											Annual interest rate (%)
+										</label>
+
+										<input
+											[id]="'tier-rate-' + i"
+											[name]="'tierRate-' + i"
+											type="number"
+											[(ngModel)]="tier.annualRate"
+											min="0"
+											max="100"
+											step="0.01"
+											placeholder="0.00"
+											required
+										/>
+
+									</div>
+
+								}
+
+								<button
+									type="button"
+									class="secondary-button add-tier-button"
+									[disabled]="tiers.length >= maxTiers"
+									(click)="addTier()"
+								>
+									+ Add balance tier
+								</button>
+
+							</div>
+
+						}
+
+						<label for="withholding-tax">
+							Withholding tax (%)
+						</label>
+
+						<input
+							id="withholding-tax"
+							type="number"
+							name="withholdingTax"
+							[(ngModel)]="withholdingTax"
+							min="0"
+							max="100"
+							step="0.01"
+							placeholder="0.00"
+							required
+						/>
+
+						<label for="credit-frequency">
+							Crediting frequency
+						</label>
+
+						<select
+							id="credit-frequency"
+							name="creditFrequency"
+							[(ngModel)]="creditFrequency"
+							required
+						>
+							<option value="daily">Daily</option>
+							<option value="monthly">Monthly</option>
+							<option value="quarterly">Quarterly</option>
+							<option value="annually">Annually</option>
+						</select>
+
+						<details class="interest-advanced">
+
+							<summary>Advanced settings</summary>
+
+							<label for="day-basis">
+								Annual calculation basis
+							</label>
+
+							<select
+								id="day-basis"
+								name="dayBasis"
+								[(ngModel)]="dayBasis"
+								required
+							>
+								<option value="actual">
+									Actual days (365/366)
+								</option>
+								<option [ngValue]="360">360 days</option>
+								<option [ngValue]="365">365 days</option>
+								<option [ngValue]="366">366 days</option>
+							</select>
+
+						</details>
+
+						<label for="effective-from">
+							Effective date
+						</label>
+
+						<input
+							id="effective-from"
+							type="date"
+							name="effectiveFrom"
+							[(ngModel)]="effectiveFrom"
+							required
+						/>
+
+						<label for="source-url">
+							Official rate source
+						</label>
+
+						<input
+							id="source-url"
+							type="url"
+							name="sourceUrl"
+							[(ngModel)]="sourceUrl"
+							placeholder="https://..."
+							maxlength="500"
+							required
+						/>
+
+						@if (errorMessage()) {
+							<p class="product-error" role="alert">
+								{{ errorMessage() }}
+							</p>
+						}
+
+						@if (successMessage()) {
+							<p class="product-success" role="status">
+								{{ successMessage() }}
+							</p>
+						}
+
+						<div class="rate-actions">
+
+							<button
+								type="button"
+								class="secondary-button"
+								(click)="closeActiveForm()"
+							>
+								Cancel
+							</button>
+
+							<button
+								type="submit"
+								class="primary-button"
+								[disabled]="rateForm.invalid || saving()"
+							>
+								{{ saving() ? 'Publishing...' : 'Publish rate' }}
+							</button>
+
+						</div>
+
+					</fieldset>
+
+				</form>
+
+			}
+
+		</section>
+
+		@if (product.type !== 'time-deposit') {
+
+			<section class="admin-section">
+
+				<h2>Interest rate history</h2>
+
+				@if (loading()) {
+
+					<p>Loading rates...</p>
+
+				} @else {
+
+					@for (rate of filteredProductRates(); track rate.id) {
+
+						<article class="rate-card">
+
+							<div>
+
+								<h3>{{ rate.bankName }}</h3>
+
+								<p>{{ rate.productName }}</p>
+
+								<p>
+									{{ rate.creditFrequency }} crediting
+									· {{ rate.dayBasis }}-day basis
+								</p>
+
+								<p>Effective: {{ rate.effectiveFrom }}</p>
+
+								<a
+									[href]="rate.sourceUrl"
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									Rate source
+								</a>
+
+							</div>
+
+							<div class="rate-actions">
+
+								<strong>
+									{{ getRateDisplay(rate) }} p.a.
+								</strong>
+
+								<button
+									type="button"
+									[disabled]="saving()"
+									(click)="editRate(rate)"
+								>
+									New rate
+								</button>
+
+							</div>
+
+						</article>
+
+					} @empty {
+
+						<p>No interest rates have been added for this product yet.</p>
+
+					}
+
+				}
+
+			</section>
+
+		}
+
+	}
+
+	@if (successMessage()) {
+		<p class="success-message" role="status">
+			{{ successMessage() }}
+		</p>
+	}
+
+</main>

@@ -124,11 +124,11 @@ export class UserService {
       const accountRef = doc(accountsRef, account.id);
 
       batch.set(accountRef, {
-        name: account.name.trim(),
+        id: account.id,
+        name: account.name,
         type: account.type,
         balanceInCentavos: account.balanceInCentavos,
-        currency: account.currency,
-        createdAt: serverTimestamp()
+        currency: account.currency
       });
     }
 

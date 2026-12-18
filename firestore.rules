@@ -1,0 +1,369 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Check account ownership
+    function isOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId;
+    }
+
+    // Check administrator permissions
+    function isAdmin() {
+      return request.auth != null
+        && exists(
+          /databases/$(database)/documents/adminUsers/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/adminUsers/$(request.auth.uid)
+        ).data.active == true;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Validate financial account fields
+    function validAccount(accountId) {
+      let data = request.resource.data;
+
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'type',
+          'balanceInCentavos',
+          'currency'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'type',
+          'balanceInCentavos',
+          'currency'
+        ])
+        && data.id == accountId
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 60
+        && data.type in ['bank', 'ewallet', 'cash']
+        && data.balanceInCentavos is int
+        && data.balanceInCentavos >= 0
+        && data.balanceInCentavos <= 9007199254740991
+        && data.currency == 'PHP';
+    }
+
+    // User profiles and financial accounts
+    match /users/{userId} {
+
+      allow read, create, update: if isOwner(userId);
+
+      match /accounts/{accountId} {
+
+        allow read, delete: if isOwner(userId);
+
+        allow create, update: if isOwner(userId)
+          && validAccount(accountId);
+      }
+    }
+
+    // Administrator permissions
+    match /adminUsers/{adminUid} {
+
+      allow get: if isOwner(adminUid);
+
+      allow list, write: if false;
+    }
+
+    // Bank and e-wallet catalog
+    match /bankProviders/{providerId} {
+
+      function validProvider() {
+        let data = request.resource.data;
+
+        return data.keys().hasAll([
+            'name',
+            'type',
+            'searchKeywords'
+          ])
+          && data.keys().hasOnly([
+            'name',
+            'type',
+            'searchKeywords'
+          ])
+          && providerId.matches('^[a-z0-9-]+$')
+          && data.name is string
+          && data.name.size() > 0
+          && data.name.size() <= 60
+          && data.type in ['bank', 'ewallet']
+          && data.searchKeywords is string
+          && data.searchKeywords.size() <= 200;
+      }
+
+      allow read: if request.auth != null;
+      allow create, update: if isAdmin() && validProvider();
+      allow delete: if false;
+    }
+
+    // Interest rate catalog
+    match /bankInterestRates/{rateId} {
+
+      function validBps(value) {
+        return value is int
+          && value >= 0
+          && value <= 10000;
+      }
+
+      function validTier(tier, previousLimit, isLast) {
+        return tier is map
+          && tier.keys().hasAll([
+            'upperLimitInCentavos',
+            'annualRateBps'
+          ])
+          && tier.keys().hasOnly([
+            'upperLimitInCentavos',
+            'annualRateBps'
+          ])
+          && validBps(tier.annualRateBps)
+          && (
+            (
+              isLast
+              && tier.upperLimitInCentavos == null
+            )
+            ||
+            (
+              !isLast
+              && tier.upperLimitInCentavos is int
+              && tier.upperLimitInCentavos > previousLimit
+              && tier.upperLimitInCentavos <= 9007199254740991
+            )
+          );
+      }
+
+      function validTiers(tiers) {
+        return tiers is list
+          && tiers.size() >= 2
+          && tiers.size() <= 5
+          && validTier(tiers[0], 0, false)
+          && validTier(
+            tiers[1],
+            tiers[0].upperLimitInCentavos,
+            tiers.size() == 2
+          )
+          && (
+            tiers.size() < 3
+            || validTier(
+              tiers[2],
+              tiers[1].upperLimitInCentavos,
+              tiers.size() == 3
+            )
+          )
+          && (
+            tiers.size() < 4
+            || validTier(
+              tiers[3],
+              tiers[2].upperLimitInCentavos,
+              tiers.size() == 4
+            )
+          )
+          && (
+            tiers.size() < 5
+            || validTier(
+              tiers[4],
+              tiers[3].upperLimitInCentavos,
+              true
+            )
+          );
+      }
+
+      function validRate() {
+        let data = request.resource.data;
+
+        return data.keys().hasAll([
+            'providerId',
+            'productId',
+            'bankName',
+            'productName',
+            'calculationType',
+            'withholdingTaxBps',
+            'creditFrequency',
+            'dayBasis',
+            'effectiveFrom',
+            'sourceUrl',
+            'createdAt'
+          ])
+          && data.keys().hasOnly([
+            'providerId',
+            'productId',
+            'bankName',
+            'productName',
+            'calculationType',
+            'annualRateBps',
+            'tiers',
+            'withholdingTaxBps',
+            'creditFrequency',
+            'dayBasis',
+            'effectiveFrom',
+            'sourceUrl',
+            'createdAt'
+          ])
+          && data.providerId is string
+          && data.providerId.matches('^[a-z0-9-]+$')
+          && exists(
+            /databases/$(database)/documents/bankProviders/$(data.providerId)
+          )
+          && get(
+            /databases/$(database)/documents/bankProviders/$(data.providerId)
+          ).data.name == data.bankName
+          && data.productId is string
+          && data.productId.size() <= 100
+          && data.productId.matches('^[a-z0-9-]+$')
+          && exists(
+            /databases/$(database)/documents/bankProducts/$(data.productId)
+          )
+          && get(
+            /databases/$(database)/documents/bankProducts/$(data.productId)
+          ).data.providerId == data.providerId
+          && get(
+            /databases/$(database)/documents/bankProducts/$(data.productId)
+          ).data.name == data.productName
+          && get(
+            /databases/$(database)/documents/bankProducts/$(data.productId)
+          ).data.type in ['savings', 'ewallet']
+          && data.bankName is string
+          && data.bankName.size() > 0
+          && data.bankName.size() <= 60
+          && data.productName is string
+          && data.productName.size() > 0
+          && data.productName.size() <= 80
+          && validBps(data.withholdingTaxBps)
+          && (
+            (
+              data.calculationType == 'flat'
+              && data.keys().hasAll(['annualRateBps'])
+              && !data.keys().hasAny(['tiers'])
+              && validBps(data.annualRateBps)
+            )
+            ||
+            (
+              data.calculationType == 'tiered'
+              && data.keys().hasAll(['tiers'])
+              && !data.keys().hasAny(['annualRateBps'])
+              && validTiers(data.tiers)
+            )
+          )
+          && data.creditFrequency in [
+            'daily',
+            'monthly',
+            'quarterly',
+            'annually'
+          ]
+          && data.dayBasis in [
+            360,
+            365,
+            366,
+            'actual'
+          ]
+          && data.effectiveFrom is string
+          && data.effectiveFrom.matches(
+            '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          )
+          && data.sourceUrl is string
+          && data.sourceUrl.size() <= 500
+          && data.sourceUrl.matches(
+            '^https://[^ ]+$'
+          )
+          && data.createdAt == request.time
+          && rateId ==
+            data.productId + '_' + data.effectiveFrom;
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && validRate();
+      allow update, delete: if false;
+    }
+
+    // Bank savings, time-deposit, and e-wallet products
+    match /bankProducts/{productId} {
+
+      function validProduct() {
+
+        let data = request.resource.data;
+
+        return data.keys().hasAll([
+            'providerId',
+            'name',
+            'type'
+          ])
+
+          && data.keys().hasOnly([
+            'providerId',
+            'name',
+            'type',
+            'termValue',
+            'termUnit'
+          ])
+
+          && productId.matches('^[a-z0-9-]+$')
+          && productId.size() <= 100
+
+          && data.providerId is string
+          && data.providerId.matches('^[a-z0-9-]+$')
+
+          && exists(
+            /databases/$(database)/documents/bankProviders/$(data.providerId)
+          )
+
+          && data.name is string
+          && data.name.size() > 0
+          && data.name.size() <= 80
+
+          && data.type in [
+            'savings',
+            'time-deposit',
+            'ewallet'
+          ]
+
+          && (
+
+            (
+              data.type == 'time-deposit'
+
+              && data.keys().hasAll([
+                'termValue',
+                'termUnit'
+              ])
+
+              && data.termValue is int
+              && data.termValue > 0
+              && data.termValue <= 3650
+
+              && data.termUnit in [
+                'days',
+                'months',
+                'years'
+              ]
+            )
+
+            ||
+
+            (
+              data.type in ['savings', 'ewallet']
+
+              && !data.keys().hasAny([
+                'termValue',
+                'termUnit'
+              ])
+            )
+
+          );
+      }
+
+      allow read: if request.auth != null;
+
+      allow create: if isAdmin() && validProduct();
+
+      allow update, delete: if false;
+    }
+  }
+}

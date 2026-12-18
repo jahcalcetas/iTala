@@ -493,6 +493,18 @@
   font-size: 13px;
 }
 
+.admin-button {
+  background: var(--color-primary);
+  color: var(--color-accent);
+
+  padding: 8px 14px;
+  border: none;
+  border-radius: 10px;
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
 @media (max-width: 600px) {
 
   .account-editor {

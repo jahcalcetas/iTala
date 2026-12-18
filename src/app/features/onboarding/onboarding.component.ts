@@ -235,6 +235,18 @@ export class OnboardingComponent {
           currency: 'PHP'
         }));
 
+      console.table(
+        financialAccounts.map(account => ({
+          id: account.id,
+          fields: Object.keys(account).join(', '),
+          type: account.type,
+          currency: account.currency,
+          validBalance: Number.isSafeInteger(
+            account.balanceInCentavos
+          ) && account.balanceInCentavos >= 0
+        }))
+      );
+
       await this.userService.completeOnboarding(
         user.uid,
         financialAccounts

@@ -10,6 +10,8 @@ import { CurrencyPipe } from '@angular/common';
 import { Router } from '@angular/router';
 
 import { AuthService } from '../../core/services/auth.service';
+import { AdminService } from
+  '../../core/services/admin.service';
 import { UserService } from '../../core/services/user.service';
 import {
   AccountType,
@@ -29,12 +31,14 @@ export class DashboardComponent implements OnInit {
 
   readonly auth = inject(AuthService);
 
+  private readonly adminService = inject(AdminService);
   private readonly userService = inject(UserService);
   private readonly router = inject(Router);
 
   readonly accounts = signal<FinancialAccount[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal('');
+  readonly isAdminUser = signal(false);
 
   readonly hideBalance = signal(false);
 
@@ -124,6 +128,18 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     void this.loadAccounts();
+    void this.checkAdmin();
+  }
+
+  async checkAdmin(): Promise<void> {
+
+    this.isAdminUser.set(
+      await this.adminService.isAdmin()
+    );
+  }
+
+  goToAdmin(): void {
+    void this.router.navigate(['/admin']);
   }
 
   async loadAccounts(): Promise<void> {
@@ -334,6 +350,10 @@ export class DashboardComponent implements OnInit {
 
   toggleBalance(): void {
     this.hideBalance.update(value => !value);
+  }
+
+  async openAdminPortal(): Promise<void> {
+    await this.router.navigate(['/admin']);
   }
 
   logout(): void {

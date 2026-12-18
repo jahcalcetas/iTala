@@ -31,6 +31,15 @@
         <img [src]="photo" alt="Profile picture" />
       }
 
+      @if (isAdminUser()) {
+        <button
+          class="admin-button"
+          (click)="goToAdmin()"
+        >
+          Admin
+        </button>
+      }
+
       <button class="logout-button" (click)="logout()">
         Sign out
       </button>
